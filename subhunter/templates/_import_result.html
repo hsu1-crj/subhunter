@@ -1,0 +1,53 @@
+<div data-needs-audit="{{ 'true' if needs_audit else 'false' }}" style="background-color: var(--bg-subtle); padding: 24px; border-radius: 12px; border: 1px solid var(--border-subtle);">
+    <h3 style="margin-bottom: 16px;">导入结果</h3>
+
+    <div style="margin-bottom: 16px;">
+        <div style="font-size: 14px; color: var(--fg-muted); margin-bottom: 8px;">
+            新增交易: <span style="color: var(--accent); font-weight: 600;">{{ summary.inserted }}</span> 笔
+        </div>
+        <div style="font-size: 14px; color: var(--fg-muted); margin-bottom: 8px;">
+            跳过（重复）: {{ summary.skipped }} 笔
+        </div>
+        <p>按原账单修正收支或交易证据：{{ summary.corrected }} 笔</p>
+        {% for warning in summary.warnings %}<p class="roi-warn" role="alert">{{ warning }}</p>{% endfor %}
+        <p><a href="/imports">查看本次及历史导入记录</a></p>
+        {% if summary.errors %}
+        <div class="roi-warn" role="alert" style="margin-bottom: 8px; white-space: pre-wrap;">
+            {% for error in summary.errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% if needs_audit %}
+    <p role="status">流水已保存，正在启动审计。请查看审计进度；审计完成前不代表未发现风险。</p>
+    <p><a href="/audit">若未自动开始，前往运行审计</a></p>
+    {% elif action_items %}
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-subtle);">
+        <div style="font-size: 14px; color: var(--fg); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+                <path d="M8 5L8 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="8" cy="11" r="0.5" fill="currentColor"/>
+            </svg>
+            <span>发现 {{ action_items|length }} 个风险事件</span>
+        </div>
+        <button class="btn btn-primary" onclick="location.reload()">
+            查看详情
+        </button>
+    </div>
+    {% else %}
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-subtle);">
+        <div style="font-size: 14px; color: var(--fg-muted); display: flex; align-items: center; gap: 8px;">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+                <path d="M5 8L7 10L11 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>当前已保存的审计事件中没有待处理风险。</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <button class="btn" onclick="this.closest('div').remove()" style="margin-top: 16px;">
+        关闭
+    </button>
+</div>

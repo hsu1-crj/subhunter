@@ -1,0 +1,49 @@
+{% set action = action | default("cancel") %}
+<div class="guide-content" style="padding: 16px; background-color: var(--surface); border-radius: 8px;">
+    <h4 style="margin-bottom: 12px; color: var(--fg); display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2zm5.5 5a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zM5 3.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zM5.5 11a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5z"/>
+        </svg>
+        <span>{{ "降级/核对指引" if action == "downgrade" else "退订指引" }}</span>
+    </h4>
+        {% if knowledge_hits %}
+        {% for hit in knowledge_hits %}
+        <div style="margin-bottom: 16px;">
+            <div style="font-weight: 600; margin-bottom: 8px; color: var(--fg);">
+                {{ hit.section }}
+            </div>
+            <div style="color: var(--fg-muted); font-size: 14px; line-height: 1.8; white-space: pre-wrap;">{{ hit.body }}</div>
+            <div style="margin-top: 8px; font-size: 12px; color: var(--fg-faint);">
+                {{ hit.citation }}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+    <div style="color: var(--fg-muted); font-size: 14px;">
+        <p style="margin-bottom: 12px;">暂无该平台的退订指引。</p>
+        <p>通用步骤：</p>
+        <ol style="margin-left: 20px; line-height: 1.8;">
+            <li>登录服务商官网或 App</li>
+            <li>找到「账户设置」→「订阅管理」</li>
+            <li>选择需要取消的订阅，点击「取消订阅」</li>
+            <li>确认取消并记录操作时间</li>
+        </ol>
+    </div>
+    {% endif %}
+
+    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
+        <p class="text-faint" style="font-size: 12px; margin-bottom: 10px;">
+            仅查看指引不会改变决定状态。先「计划去办」记录待办，办完后再「确认已办」。
+        </p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn" style="flex: 1; min-width: 140px;"
+                    onclick="submitDecision({{ service.service_id | tojson }}, {{ action | tojson }}, false)">
+                计划去办
+            </button>
+            <button class="btn btn-primary" style="flex: 1; min-width: 140px;"
+                    onclick="submitDecision({{ service.service_id | tojson }}, {{ action | tojson }}, true)">
+                {{ "确认已降级" if action == "downgrade" else "确认已退订" }}
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/" class="detail-back">← 返回仪表盘</a>
+    <div class="detail-title-row">
+        <h1 class="detail-title">{{ service.name }}</h1>
+        <span class="status-badge status-{{ service.status }}">{{ status_label }}</span>
+        {% if stale %}<span class="status-badge status-stale">{{ stale_label }}</span>{% endif %}
+    </div>
+    <p class="text-muted detail-sub">
+        {{ service.merchant_canonical }} · {{ period_label }} · 当前 ¥{{ amount_yuan }}
+        · 首次 {{ service.first_seen }} · 最近扣费 {{ service.last_charged }}
+        {% if stale %}
+        <span class="stale-note">{{ stale_note }}</span>
+        {% elif service.status != 'cancelled' and service.expected_next %} · 预计下次 {{ service.expected_next }}{% endif %}
+    </p>
+</div>
+
+<!-- 价格历史 -->
+<section class="magnetic-card detail-card" aria-labelledby="price-title">
+    <h2 class="section-title" id="price-title">价格历史</h2>
+    {% if price_svg %}
+    {{ price_svg | safe }}
+    <div class="detail-price-list">
+        {% for d, c in price_chips %}
+        <span class="price-chip">{{ d }} · ¥{{ c }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+<!-- 交易明细 -->
+<section class="magnetic-card detail-card" aria-labelledby="txn-title">
+    <div class="detail-card-header">
+        <h2 class="section-title" id="txn-title">交易明细</h2>
+        <span class="text-muted detail-count">{{ txns|length }} 笔</span>
+    </div>
+    {% if txns %}
+    <table class="detail-table">
+        <thead>
+            <tr>
+                <th>日期</th><th>金额</th><th>来源</th><th>类别</th><th>商户原始串</th><th>证据 ID</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in txns %}
+            <tr>
+                <td>{{ t.date }}</td>
+                <td class="detail-amount">¥{{ t.amount_yuan }}</td>
+                <td>{{ t.source }}</td>
+                <td>{{ t.category }}</td>
+                <td class="detail-raw">{{ t.merchant_raw }}</td>
+                <td class="detail-id">{{ t.source }}:{{ t.txn_id }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="trend-empty">没有关联流水。</p>
+    {% endif %}
+</section>
+
+<!-- 审计事件 -->
+<section class="magnetic-card detail-card" aria-labelledby="event-title">
+    <div class="detail-card-header">
+        <h2 class="section-title" id="event-title">审计事件</h2>
+        <span class="text-muted detail-count">{{ events|length }} 条</span>
+    </div>
+    {% if events %}
+    <ul class="detail-list">
+        {% for e in events %}
+        <li class="detail-list-item">
+            <span class="risk-badge">{{ severity_labels.get(e.severity, e.severity) }}</span>
+            <span class="detail-list-kind">{{ kind_labels.get(e.kind, e.kind) }}</span>
+            <span class="detail-list-text">{{ e.detail }}</span>
+            {% if e.evidence_txn_ids %}
+            <div class="text-faint detail-evidence">证据: {{ e.evidence_txn_ids|join(', ') }}</div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="trend-empty">没有审计事件。</p>
+    {% endif %}
+</section>
+
+<!-- 决定记录 -->
+<section class="magnetic-card detail-card" aria-labelledby="decision-title">
+    <div class="detail-card-header">
+        <h2 class="section-title" id="decision-title">决定记录</h2>
+        <span class="text-muted detail-count">{{ decisions|length }} 条</span>
+    </div>
+    {% if decisions %}
+    <ul class="detail-list">
+        {% for d in decisions %}
+        <li class="detail-list-item">
+            <span class="detail-list-kind">{{ d.action }}</span>
+            <span class="detail-list-text">{{ d.status }}{% if d.reason %} · {{ d.reason }}{% endif %}</span>
+            <div class="text-faint detail-evidence">
+                记录 {{ d.decided_at }}{% if d.executed_at %} · 落地 {{ d.executed_at }}{% endif %}
+                {% if d.due_date %} · 期限 {{ d.due_date }}{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="trend-empty">还没有记录决定。</p>
+    {% endif %}
+</section>
+
+<!-- 退订指引 -->
+{% if knowledge_hits %}
+<section class="magnetic-card detail-card" aria-labelledby="guide-title">
+    <h2 class="section-title" id="guide-title">退订指引</h2>
+    {% for hit in knowledge_hits %}
+    <div class="detail-guide">
+        <div class="detail-guide-body">{{ hit.body }}</div>
+        <div class="text-faint detail-evidence">[来源: knowledge/{{ hit.file }}#{{ hit.section }}]</div>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

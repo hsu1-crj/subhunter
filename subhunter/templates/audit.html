@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/" class="detail-back">← 返回仪表盘</a>
+    <h1 class="detail-title">审计</h1>
+    <p class="text-muted detail-sub">
+        重新归一商户、重建台账、跑五条规则（涨价 / 重复扣费 / 退订后扣费 / 闲置 / 续费）。
+        {% if not llm_configured %}
+        当前未配置 LLM：只跑确定性规则，新商户保持原文。
+        {% else %}
+        已配置 LLM：新商户会调用一次归一接口（产生费用，可在「成本与 ROI」查看）。
+        {% endif %}
+    </p>
+</div>
+
+<section class="magnetic-card detail-card" aria-labelledby="audit-run-title">
+    <h2 class="section-title" id="audit-run-title">运行审计</h2>
+    {% if not has_txns %}
+    <p class="trend-empty">还没有流水，先导入账单再审计。</p>
+    <button class="btn btn-primary" onclick="openImportModal()">
+        导入账单
+    </button>
+    {% else %}
+    {% set audit_visible = true %}{% include "_audit_progress.html" %}
+    {% endif %}
+</section>
+
+{% include "_audit_events.html" %}
+{% endblock %}

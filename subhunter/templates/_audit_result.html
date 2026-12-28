@@ -1,0 +1,35 @@
+<div class="audit-summary">
+    <div class="audit-summary-row">
+        <span class="audit-kpi">{{ services }}</span>
+        <span class="text-muted">条台账</span>
+        <span class="audit-kpi">{{ events|length }}</span>
+        <span class="text-muted">条本轮规则事件</span>
+        <span class="audit-kpi">{{ llm_calls }}</span>
+        <span class="text-muted">次 LLM 归一</span>
+        <span class="audit-kpi">{{ cached_hits }}</span>
+        <span class="text-muted">次规则/缓存命中</span>
+    </div>
+    {% if unresolved %}
+    <p class="roi-warn">⚠ {{ unresolved }} 个商户未能归一，保留原文；只有具备固定产品证据的付款才进入订阅台账。</p>
+    {% endif %}
+    {% if transitions %}
+    <p class="text-muted">状态迁移 {{ transitions|length }} 条：</p>
+    <ul class="detail-list">
+        {% for t in transitions %}
+        <li class="detail-list-item"><span class="detail-list-text">{{ t }}</span></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    {% if not events %}
+    <p class="trend-empty">没有发现异常事件。</p>
+    {% endif %}
+    <p><a class="btn" href="/audit#audit-events">查看全部审计事件与证据</a></p>
+    {% if merchant_knowledge %}
+    <details><summary>本次使用的商户知识与来源</summary>
+    {% for merchant in merchant_knowledge %}<p><strong>{{ merchant.name }}</strong>：{{ merchant.profile.subscription_model }} {{ merchant.profile.audit_context }}</p>
+    <p class="text-faint">{{ merchant.message }} {% if merchant.fetched_at %}获取于 {{ merchant.fetched_at }}{% endif %}</p>
+    {% for source in merchant.sources %}<p>{{ source.url }} · {{ source.fetched_at }}</p>{% endfor %}{% endfor %}
+    </details>
+    {% endif %}
+    <a class="btn" href="/" style="margin-top: 16px;">查看订阅台账</a>
+</div>

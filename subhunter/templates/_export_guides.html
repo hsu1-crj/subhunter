@@ -1,0 +1,10 @@
+<div class="export-guide">
+    {% for guide in export_guides %}
+    <div class="export-guide-item">
+        <strong>{{ guide.label }}账单导出</strong>
+        <p class="export-guide-body">{{ guide.body }}</p>
+        <small class="export-guide-source">来源：{{ guide.source }}</small>
+    </div>
+    {% endfor %}
+    <p class="export-guide-scope">仅支持支付宝/微信导出的账单 .zip / .csv / .xlsx；其他格式与 App Store 购买记录、邮件收据均不支持直接导入。请上传自己手动导出的原始账单文件。</p>
+</div>

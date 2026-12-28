@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if upcoming %}
+<div class="ticker">
+    <div class="ticker-content">
+        {% for item in upcoming %}
+        <div class="ticker-item">
+            <span class="status-badge badge-warn">即将扣费</span>
+            <span>{{ item.name }} 将于 {{ item.expected_next }} 扣费 ¥{{ item.amount_yuan }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if not has_transactions %}
+<section class="magnetic-card" id="onboarding-card" aria-label="导入账单指引">
+    <div class="detail-card-header">
+        <div>
+            <h2 class="section-title">导入第一份账单</h2>
+            <p class="text-muted" style="margin: 0;">导出支付宝或微信账单后，点击按钮或直接拖入页面即可开始记账分析。</p>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="openImportModal()">立即导入账单</button>
+    </div>
+    {% include "_export_guides.html" %}
+</section>
+{% endif %}
+
+<!-- 月度消费总览与分类占比（首屏账本主体） -->
+<section class="magnetic-card detail-card spending-card" id="spending-card" aria-labelledby="spending-title">
+    <div class="spending-header">
+        <div>
+            <h2 class="section-title" id="spending-title">
+                {{ selected_month }} 月度消费总览与分类占比
+                {% if available_months %}
+                <select id="spending-month-selector" class="month-selector" aria-label="选择月份">
+                    {% for month in available_months %}
+                    <option value="{{ month }}" {% if month == selected_month %}selected{% endif %}>{{ month }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+            </h2>
+        </div>
+        <div class="spending-total">
+            <span class="text-faint" style="font-size: 12px;">本月净支出</span>
+            <strong>¥{{ yuan(overview.total_cents) }}</strong>
+        </div>
+    </div>
+
+    <div class="v5-metrics" aria-label="月度关键指标">
+        <a href="/transactions?month={{ selected_month }}" class="v5-metric">
+            <div class="v5-metric-label">总支出 / 退款冲减</div>
+            <div class="v5-metric-value">¥{{ yuan(overview.gross_cents) }}</div>
+            <div class="v5-metric-sub">退款 -¥{{ yuan(overview.refund_cents) }} · 共 {{ overview.purchases }} 笔 →</div>
+        </a>
+        <div class="v5-metric">
+            <div class="v5-metric-label">日均支出</div>
+            <div class="v5-metric-value">¥{{ yuan(overview.daily_avg_cents) }}</div>
+            <div class="v5-metric-sub">本月日均</div>
+        </div>
+        <div class="v5-metric">
+            <div class="v5-metric-label">环比变化（vs {{ comparison.previous_label }}）</div>
+            <div class="v5-metric-value {% if comparison.delta_cents > 0 %}delta-up{% elif comparison.delta_cents < 0 %}delta-down{% endif %}">
+                {% if comparison.delta_cents > 0 %}+{% endif %}¥{{ yuan(comparison.delta_cents) }}
+            </div>
+            <div class="v5-metric-sub">
+                {% if comparison.change_bps is not none %}
+                {{ bps_pct(comparison.change_bps, signed=True) }}（上月 ¥{{ yuan(comparison.previous_total_cents) }}）
+                {% else %}
+                上月无对比支出
+                {% endif %}
+            </div>
+        </div>
+        <a href="/transactions?month={{ selected_month }}&category=other" class="v5-metric">
+            <div class="v5-metric-label">未分类</div>
+            <div class="v5-metric-value {% if overview.unclassified > 0 %}delta-up{% endif %}">{{ overview.unclassified }} 笔</div>
+            <div class="v5-metric-sub">{% if overview.unclassified > 0 %}去整理 →{% else %}本月均已分类{% endif %}</div>
+        </a>
+    </div>
+
+    <div class="spending-overview-layout">
+        <div class="donut-box">
+            {% if donut_svg %}
+            {{ donut_svg | safe }}
+            {% else %}
+            <div class="text-faint" style="font-size: 12.5px;">暂无分类数据</div>
+            {% endif %}
+        </div>
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 class="spending-ranking-title" style="margin: 0;">分类占比</h3>
+                <a href="/transactions?month={{ selected_month }}" class="btn btn-ghost btn-sm">查看全部流水 →</a>
+            </div>
+            <table class="detail-table spending-table">
+                <thead><tr><th>分类</th><th style="text-align: right;">净支出</th><th style="text-align: right;">占比 / 笔数</th></tr></thead>
+                <tbody>
+                {% for cat in overview.categories %}
+                <tr class="is-clickable" data-category-row="{{ cat.category }}"
+                    onclick="location.href='/transactions?month={{ selected_month }}&category={{ cat.category }}'">
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="cat-dot" style="background: {{ category_color_vars.get(cat.category, 'var(--cat-other)') }};"></span>
+                            <a href="/transactions?month={{ selected_month }}&category={{ cat.category }}">{{ cat.label }}</a>
+                        </div>
+                        <div class="v5-bar-track" aria-hidden="true">
+                            <div class="v5-bar-fill" style="width: {{ [100, cat.share_bps // 100]|min }}%; background: {{ category_color_vars.get(cat.category, 'var(--cat-other)') }};"></div>
+                        </div>
+                    </td>
+                    <td class="detail-amount">¥{{ yuan(cat.amount_cents) }}</td>
+                    <td class="detail-amount text-muted">{{ bps_pct(cat.share_bps) }} · {{ cat.purchases }} 笔</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-faint">本月暂无消费记录</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="spending-grid">
+        <section aria-label="常去商户（按金额）">
+            <h3 class="spending-ranking-title">常去商户 · 按金额</h3>
+            <table class="detail-table spending-table">
+                <thead><tr><th>商户</th><th>分类</th><th style="text-align: right;">净支出</th><th style="text-align: right;">次数</th></tr></thead>
+                <tbody>
+                {% for row in local_merchants[:5] %}
+                <tr class="is-clickable" onclick="location.href='/transactions?month={{ selected_month }}&merchant={{ row.name|urlencode }}'">
+                    <td><a href="/transactions?month={{ selected_month }}&merchant={{ row.name|urlencode }}">{{ row.name }}</a></td>
+                    <td><span class="cat-pill"><span class="cat-dot" style="background: {{ category_color_vars.get(row.category, 'var(--cat-other)') }};"></span>{{ row.category_label }}</span></td>
+                    <td class="detail-amount">¥{{ yuan(row.amount_cents) }}</td>
+                    <td class="detail-amount text-muted">{{ row.purchases }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-faint">本月暂无记录</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section aria-label="常去商户（按次数）">
+            <h3 class="spending-ranking-title">常去商户 · 按次数</h3>
+            <table class="detail-table spending-table">
+                <thead><tr><th>商户</th><th>分类</th><th style="text-align: right;">净支出</th><th style="text-align: right;">次数</th></tr></thead>
+                <tbody>
+                {% for row in local_frequency[:5] %}
+                <tr class="is-clickable" onclick="location.href='/transactions?month={{ selected_month }}&merchant={{ row.name|urlencode }}'">
+                    <td><a href="/transactions?month={{ selected_month }}&merchant={{ row.name|urlencode }}">{{ row.name }}</a></td>
+                    <td><span class="cat-pill"><span class="cat-dot" style="background: {{ category_color_vars.get(row.category, 'var(--cat-other)') }};"></span>{{ row.category_label }}</span></td>
+                    <td class="detail-amount">¥{{ yuan(row.amount_cents) }}</td>
+                    <td class="detail-amount text-muted">{{ row.purchases }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-faint">本月暂无记录</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    {% if unclassified_items %}
+    <div class="unclassified-box" aria-label="未分类快捷整理">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <strong style="font-size: 13.5px;">以下商户暂未分类，修改后会自动同步同类账单</strong>
+            <a href="/transactions?month={{ selected_month }}&category=other" class="btn btn-ghost btn-sm">去明细页整理 →</a>
+        </div>
+        <div class="unclassified-list">
+            {% for item in unclassified_items %}
+            <div class="unclassified-row">
+                <div>
+                    <strong>{{ item.name }}</strong>
+                    <span class="text-muted" style="font-size: 12.5px; margin-left: 8px;">¥{{ yuan(item.amount_cents) }} · {{ item.purchases }} 笔</span>
+                </div>
+                <select class="inline-cat-select" data-match-key="{{ item.match_key }}" data-prev-category="other" aria-label="修改 {{ item.name }} 分类">
+                    {% for code, label in spending_categories %}
+                    <option value="{{ code }}" {% if code == 'other' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<!-- 消费趋势：近 6 个月净支出 -->
+<section class="magnetic-card trend-card" id="trend-card" aria-labelledby="trend-title">
+    <div class="trend-header">
+        <div>
+            <h2 class="section-title" id="trend-title">消费趋势</h2>
+            <p class="text-faint" style="font-size: 12.5px; margin: 0;">
+                近 {{ trend_months }} 个月 · {{ trend_range }} · 点击月份可切换上方账单
+            </p>
+        </div>
+        <div class="trend-total">
+            <div class="text-faint" style="font-size: 12px;">区间合计</div>
+            <div class="trend-total-value">¥{{ trend_total_yuan }}</div>
+        </div>
+    </div>
+    {% if trend_svg %}
+    <div class="trend-wrap" id="trend-wrap">
+        {{ trend_svg | safe }}
+        <div id="trend-tooltip" class="trend-tooltip" hidden></div>
+    </div>
+    {% endif %}
+    {% if not trend_has_data %}
+    <p class="trend-empty">近 6 个月暂无账单记录，导入后即可查看趋势。</p>
+    {% endif %}
+</section>
+
+<!-- 预算与消费目标 -->
+<section class="magnetic-card detail-card" id="budgets-goals-card" aria-labelledby="budgets-goals-title">
+    <div class="detail-card-header">
+        <div>
+            <h2 class="section-title" id="budgets-goals-title" style="margin-bottom: 0;">预算与消费目标</h2>
+        </div>
+        <a href="/agent" class="btn btn-ghost btn-sm"
+           data-copilot-prompt="/budget_coach 帮我基于近 3 个月消费生成 {{ selected_month }} 的保守档与平衡档预算方案"
+           data-month="{{ selected_month }}">让顾问帮我规划预算 →</a>
+    </div>
+
+    <div class="v5-split-grid">
+        <div>
+            <h3 class="spending-ranking-title">月度预算进度</h3>
+            {% if budget_evals %}
+            <div class="v5-budget-list">
+                {% for b in budget_evals %}
+                <div class="v5-budget-item status-{{ b.status }}">
+                    <div class="v5-budget-head">
+                        <strong>{{ b.label }}</strong>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span class="status-badge {% if b.status == 'over_budget' %}badge-danger{% elif b.status == 'pace_warning' %}badge-warn{% else %}badge-ok{% endif %}">
+                                {{ budget_status_labels.get(b.status, b.status) }}
+                            </span>
+                            {% if b.budget_id %}
+                            <button type="button" class="btn-danger-ghost budget-delete-btn" data-budget-id="{{ b.budget_id }}" title="删除该预算">删除</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="v5-budget-meta">
+                        <span>已用 ¥{{ yuan(b.spent_cents) }} / 上限 ¥{{ yuan(b.limit_cents) }}（{{ bps_pct(b.usage_bps) }}）</span>
+                        <span class="{% if b.remaining_cents < 0 %}delta-up{% endif %}">剩余 ¥{{ yuan(b.remaining_cents) }}</span>
+                    </div>
+                    <div class="v5-bar-track" aria-hidden="true">
+                        <div class="v5-bar-fill {% if b.status == 'over_budget' %}is-over{% elif b.status == 'pace_warning' %}is-warn{% else %}is-ok{% endif %}"
+                             style="width: {{ [100, b.usage_bps // 100]|min }}%;"></div>
+                    </div>
+                    <div class="v5-budget-meta">
+                        <span>已过 {{ b.elapsed_days }}/{{ b.total_days }} 天</span>
+                        <span>{% if b.days_remaining > 0 %}剩余日均可用 ¥{{ yuan(b.daily_allowance_cents) }}{% else %}本月已结束{% endif %}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="trend-empty">尚未设置 {{ selected_month }} 预算，可在下方快速设定或点击右上角让 AI 顾问规划。</p>
+            {% endif %}
+
+            <form id="budget-inline-form" class="v5-inline-form" aria-label="设置月度预算">
+                <select name="scope_type" id="budget-scope-type" aria-label="预算范围">
+                    <option value="total">总预算</option>
+                    <option value="category">分类预算</option>
+                </select>
+                <select name="scope_key" id="budget-scope-key" aria-label="预算分类" hidden>
+                    {% for code, label in spending_categories %}
+                    <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="month" name="month" value="{{ selected_month }}" aria-label="预算月份">
+                <label class="template-check"><input type="checkbox" id="budget-as-template">默认月模板</label>
+                <input type="text" name="limit_yuan" placeholder="上限（元）" style="width: 105px;" required aria-label="预算金额（元）">
+                <button type="submit" class="btn btn-primary">保存预算</button>
+            </form>
+            <p id="budget-form-msg" class="v5-form-msg" role="status" aria-live="polite"></p>
+        </div>
+
+        <div>
+            <h3 class="spending-ranking-title">消费调整目标</h3>
+            {% if goal_evals %}
+            <div class="v5-budget-list">
+                {% for g in goal_evals %}
+                <div class="v5-budget-item">
+                    <div class="v5-budget-head">
+                        <strong>{{ g.title }}</strong>
+                        <span class="status-badge {% if g.computed_status == 'achieved' %}badge-ok{% elif g.computed_status == 'missed' %}badge-danger{% else %}badge-info{% endif %}">
+                            {{ goal_status_labels.get(g.computed_status, g.computed_status) }}
+                        </span>
+                    </div>
+                    <div class="v5-budget-meta">
+                        <span>{{ g.month }} · {{ g.label }}</span>
+                        <span>实际 ¥{{ yuan(g.actual_cents) }} / 目标 ¥{{ yuan(g.target_cents) }}</span>
+                    </div>
+                    {% if g.stored_status == 'active' %}
+                    <div class="v5-item-actions">
+                        <button type="button" class="btn btn-sm goal-status-btn" data-goal-id="{{ g.goal_id }}" data-status="achieved">标记已达成</button>
+                        <button type="button" class="btn-danger-ghost goal-status-btn" data-goal-id="{{ g.goal_id }}" data-status="dropped">放弃</button>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="trend-empty">暂无消费目标，可把节流计划记为可量化目标，月底自动复盘。</p>
+            {% endif %}
+
+            <form id="goal-inline-form" class="v5-inline-form" aria-label="新建消费目标">
+                <input type="text" name="title" placeholder="目标标题，如：控制外卖" style="flex: 1; min-width: 130px;" required aria-label="目标标题">
+                <select name="category" aria-label="目标分类">
+                    <option value="">总支出</option>
+                    {% for code, label in spending_categories %}
+                    <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="month" name="month" value="{{ selected_month }}" required aria-label="目标月份">
+                <input type="text" name="target_yuan" placeholder="上限（元）" style="width: 100px;" required aria-label="目标上限（元）">
+                <button type="submit" class="btn btn-primary">添加目标</button>
+            </form>
+            <p id="goal-form-msg" class="v5-form-msg" role="status" aria-live="polite"></p>
+        </div>
+    </div>
+</section>
+
+<!-- 消费异动与环比提醒 -->
+<section class="magnetic-card detail-card" id="anomalies-card" aria-labelledby="anomalies-title">
+    <div class="detail-card-header">
+        <div>
+            <h2 class="section-title" id="anomalies-title" style="margin-bottom: 0;">消费异动与环比提醒</h2>
+        </div>
+        <a href="/agent" class="btn btn-ghost btn-sm"
+           data-copilot-prompt="/anomaly_explain 帮我排查并逐条核对 {{ selected_month }} 的消费异动与环比暴涨原因"
+           data-month="{{ selected_month }}">向消费顾问追问原因 →</a>
+    </div>
+
+    {% if comparison.significant_increases or anomalies %}
+    <div class="v5-anomaly-list">
+        {% for inc in comparison.significant_increases %}
+        <div class="v5-anomaly-item">
+            <div class="v5-anomaly-head">
+                <div>
+                    <span class="risk-badge badge-danger">环比暴涨</span>
+                    <a href="/transactions?month={{ selected_month }}&category={{ inc.category }}" style="margin-left: 8px; font-weight: 700;">{{ inc.label }} →</a>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="detail-amount delta-up">+¥{{ yuan(inc.delta_cents) }}{% if inc.change_bps is not none %}（{{ bps_pct(inc.change_bps, signed=True) }}）{% endif %}</span>
+                    <button type="button" class="btn btn-ghost btn-sm"
+                            data-copilot-prompt="请帮我分析 {{ selected_month }}「{{ inc.label }}」为什么较上月明显上涨？"
+                            data-month="{{ selected_month }}" data-category="{{ inc.category }}">问顾问</button>
+                </div>
+            </div>
+            <p class="text-muted" style="font-size: 13px; margin: 6px 0 0;">
+                较 {{ comparison.previous_label }}（¥{{ yuan(inc.previous_cents) }}）增至 ¥{{ yuan(inc.current_cents) }}
+            </p>
+        </div>
+        {% endfor %}
+        {% for item in anomalies %}
+        <div class="v5-anomaly-item sev-{{ item.severity }}">
+            <div class="v5-anomaly-head">
+                <div>
+                    <span class="risk-badge {% if item.severity == 'high' %}badge-danger{% else %}badge-warn{% endif %}">
+                        {{ severity_labels.get(item.severity, item.severity) }} · {{ anomaly_kind_labels.get(item.kind, item.kind) }}
+                    </span>
+                    <a href="/transactions?month={{ selected_month }}&merchant={{ item.merchant|urlencode }}" style="margin-left: 8px; font-weight: 700;">{{ item.merchant }} →</a>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="detail-amount">¥{{ yuan(item.amount_cents) }}</span>
+                    <button type="button" class="btn btn-ghost btn-sm"
+                            data-copilot-prompt="请帮我核对 {{ selected_month }} 商户「{{ item.merchant }}」这条{{ anomaly_kind_labels.get(item.kind, item.kind) }}异动"
+                            data-month="{{ selected_month }}" data-merchant="{{ item.merchant }}" data-anomaly="{{ anomaly_kind_labels.get(item.kind, item.kind) }}">问顾问</button>
+                </div>
+            </div>
+            <p class="text-muted" style="font-size: 13px; margin: 6px 0 0;">{{ item.detail }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="trend-empty">{{ selected_month }} 暂无显著消费异动或环比暴涨。</p>
+    {% endif %}
+</section>
+
+<!-- 折叠面板：固定周期扣费与订阅管理 -->
+<details class="magnetic-card legacy-subscription-panel" id="legacy-subscription-panel">
+    <summary>
+        <span>固定周期扣费与订阅管理</span>
+        <span class="text-muted" style="font-size: 13px; font-weight: 400;">
+            {{ services|length }} 项台账 · {{ action_items|length }} 项待处理风险 · <a href="/audit" style="text-decoration: underline;">前往审计页</a>
+        </span>
+    </summary>
+
+    <section class="magnetic-card roi-card" aria-labelledby="roi-title">
+        <div class="roi-header">
+            <div>
+                <h2 class="section-title" id="roi-title">成本与 ROI</h2>
+                <p class="text-muted" style="font-size: 13px; margin: 0;">
+                    LLM 调用估算成本对比已挽回订阅支出（累计）
+                </p>
+            </div>
+            <div class="detail-amount">
+                <div>LLM 成本：¥{{ llm_cost_yuan }}（{{ llm_calls }} 次）</div>
+                <div class="text-muted" style="font-size: 12.5px;">已挽回：¥{{ roi_recovered_yuan }}/月{% if roi_x is not none %} · ROI {{ roi_x }}x{% endif %}</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="magnetic-card" aria-label="计划去办的订阅决定">
+        <h3 class="spending-ranking-title">待落地决定</h3>
+        {% include "_open_decisions.html" %}
+    </section>
+
+    <section class="magnetic-card" aria-label="固定订阅台账">
+        <h3 class="spending-ranking-title">订阅台账</h3>
+        {% include "_subscription_ledger.html" %}
+    </section>
+
+    <section class="magnetic-card" aria-label="待处理订阅风险">
+        <h3 class="spending-ranking-title">待处理风险卡片</h3>
+        <div id="cards-flow">
+            {% include "_cards.html" %}
+        </div>
+    </section>
+</details>
+{% endblock %}

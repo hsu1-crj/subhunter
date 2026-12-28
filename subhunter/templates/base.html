@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="subhunter-csrf" content="{{ csrf_token }}">
+    <meta name="subhunter-agent-csrf" content="{{ agent_csrf }}">
+    <title>{% block title %}subhunter · 个人智能记账本{% endblock %}</title>
+    <script>(function(){var t=localStorage.getItem("subhunter-theme");if(t)document.documentElement.setAttribute("data-theme",t);})();</script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <a href="/" class="logo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" stroke-linejoin="round"/>
+                    <path d="M16 8L2 22" stroke-linecap="round"/>
+                    <path d="M17.5 15H9" stroke-linecap="round"/>
+                </svg>
+                <span>subhunter</span>
+            </a>
+
+            <nav class="main-nav" aria-label="主导航">
+                <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">总览</a>
+                <a href="/transactions" class="nav-link {% if request.path == '/transactions' %}active{% endif %}">明细</a>
+                <a href="/agent" class="nav-link {% if request.path == '/agent' %}active{% endif %}">顾问</a>
+                <a href="/imports" class="nav-link {% if request.path == '/imports' %}active{% endif %}">导入</a>
+                <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">设置</a>
+            </nav>
+
+            <a href="/?month={{ header_spending.month }}" class="header-pill" id="header-spending-pill" title="查看当月消费总览">
+                <span>{{ header_spending.month_label }}</span>
+                <strong>¥{{ header_spending.spent_yuan }}</strong>
+                {% if header_spending.budget_text %}
+                <span class="header-pill-sep">·</span>
+                <span class="header-pill-budget status-{{ header_spending.budget_status }}">{{ header_spending.budget_text }}</span>
+                {% endif %}
+            </a>
+            {# 兼容既有 Legacy 决策响应更新节点 #}
+            <span hidden id="kpi-savings">{{ savings_yuan or "0.00" }}</span>
+        </div>
+
+        <div class="header-actions">
+            <div class="quick-search-wrap">
+                <input type="search" id="quick-search-input" class="quick-search-input"
+                       aria-label="搜索账单商户或消费知识库"
+                       placeholder="搜索商户或知识库…">
+                <div id="quick-search-dropdown" class="quick-search-dropdown" hidden></div>
+            </div>
+
+            <button type="button" class="btn btn-primary" onclick="openImportModal()" title="上传支付宝/微信账单">
+                导入账单
+            </button>
+            {% if request.path != '/agent' %}
+            <button type="button" class="btn btn-info" onclick="openCopilot()" title="唤起消费顾问抽屉">
+                问顾问
+            </button>
+            {% endif %}
+            <button type="button" class="btn btn-icon" onclick="toggleTheme()" title="切换浅色/深色主题" aria-label="切换浅色/深色主题">
+                ◐
+            </button>
+        </div>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+        {% if request.path != '/audit' %}{% set audit_visible = false %}{% include "_audit_progress.html" %}{% endif %}
+    </main>
+
+    {# 全局拖拽浮层 #}
+    <div class="dropzone" id="dropzone">
+        <div class="dropzone-inner">
+            <div style="font-size: 16px; font-weight: 650; margin-bottom: 6px;">释放文件打开账单导入</div>
+            <div class="text-muted">支持本人手动导出的支付宝/微信 .zip / .csv / .xlsx</div>
+            {% include "_export_guides.html" %}
+        </div>
+    </div>
+
+    {# 统一导入模态框（彻底告别 window.prompt / window.alert） #}
+    <div id="import-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="import-modal-title">导入支付宝 / 微信账单</h2>
+                <button type="button" class="btn btn-sm" onclick="closeImportModal()" aria-label="关闭">关闭</button>
+            </div>
+            <p class="text-muted" style="margin: 0 0 12px; font-size: 13px;">
+                仅读取您本人手动导出的账单文件，重复导入会自动跳过，个人转账不计入消费。
+            </p>
+            <div id="import-drop-area" class="import-drop-area">
+                <div style="font-weight: 600;">点击选择文件，或拖拽账单到此处</div>
+                <div class="text-faint" style="font-size: 12px; margin-top: 4px;">支持 .zip / .csv / .xlsx（单次上限 20 MB）</div>
+            </div>
+            <input type="file" id="import-file-input" multiple accept=".zip,.csv,.xlsx" hidden>
+            <ul id="import-file-list" class="import-file-list"></ul>
+
+            <div id="import-password-wrap" hidden>
+                <label for="import-password-input" style="font-size: 12.5px; font-weight: 600;">
+                    检测到加密 ZIP，请输入解压密码（可在支付宝/微信「开具记录」查看）：
+                </label>
+                <div class="password-row">
+                    <input type="password" id="import-password-input" autocomplete="off" placeholder="6 位数字或字母解压密码">
+                    <button type="button" class="btn btn-sm" id="import-password-toggle">显示</button>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+                <button type="button" class="btn btn-primary" id="import-submit-btn" disabled>开始导入并归类</button>
+                <button type="button" class="btn" onclick="closeImportModal()">取消</button>
+            </div>
+
+            <div id="import-progress-box" class="import-progress-box" hidden>
+                <progress id="import-progress-bar" max="100" value="0"></progress>
+                <div id="import-progress-text" class="text-muted" style="font-size: 12.5px; margin-top: 4px;"></div>
+            </div>
+            <div id="import-summary-slot"></div>
+
+            <details style="margin-top: 14px;">
+                <summary class="text-muted" style="cursor: pointer; font-size: 12.5px;">如何从支付宝 / 微信导出账单？（三步指引）</summary>
+                {% include "_export_guides.html" %}
+            </details>
+        </div>
+    </div>
+
+    {# 知识库快速查看模态框 #}
+    <div id="kb-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="kb-modal-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="kb-modal-title">本地知识库</h2>
+                <button type="button" class="btn btn-sm" onclick="closeKbModal()">关闭</button>
+            </div>
+            <div id="kb-modal-body" style="white-space: pre-wrap; font-size: 13.5px; line-height: 1.65;"></div>
+            <div style="margin-top: 12px;"><span id="kb-modal-cite" class="md-citation"></span></div>
+        </div>
+    </div>
+
+    {# 全站右侧可折叠 Copilot 抽屉（独立 /agent 页不重复挂载） #}
+    {% if request.path != '/agent' %}
+    <aside id="copilot-drawer" class="copilot-drawer" aria-hidden="true" aria-label="AI 消费顾问抽屉"
+           data-csrf="{{ agent_csrf }}" data-configured="{{ 'true' if agent_configured else 'false' }}">
+        <div class="copilot-header">
+            <h2>AI 消费顾问</h2>
+            <div style="display: flex; gap: 6px; align-items: center;">
+                <a href="/agent" class="btn btn-sm">全屏展开</a>
+                <button type="button" class="btn btn-sm" data-agent-reset>新对话</button>
+                <button type="button" class="btn btn-sm" onclick="closeCopilot()" aria-label="关闭抽屉">×</button>
+            </div>
+        </div>
+        <div class="copilot-context-bar" data-context-bar hidden></div>
+        <div class="copilot-body">
+            {% if not agent_configured %}
+            <p class="text-muted" style="font-size: 13px;">尚未配置大模型，请先前往 <a href="/settings" style="text-decoration: underline;">设置</a> 保存端点、主模型与 API Key。</p>
+            {% endif %}
+            <div class="skill-pills" aria-label="常用分析">
+                <button type="button" class="skill-pill" data-skill-prompt="/monthly_review 帮我做一份当前月份的月度消费体检">月度消费体检</button>
+                <button type="button" class="skill-pill" data-skill-prompt="/budget_coach 帮我基于近 3 个月消费生成保守和平衡预算方案">预算规划建议</button>
+                <button type="button" class="skill-pill" data-skill-prompt="/anomaly_explain 帮我逐条核对本月的消费异动与环比上涨">异常消费排查</button>
+                <button type="button" class="skill-pill" data-skill-prompt="/export_guide 支付宝和微信怎么导出账单？重复扣款如何退款？">账单导出与退款帮助</button>
+            </div>
+            <div class="agent-log" data-agent-log aria-live="polite"></div>
+            <div class="agent-composer">
+                <div class="slash-menu" data-slash-menu hidden></div>
+                <form class="agent-form" data-agent-form>
+                    <textarea data-agent-input maxlength="2000" placeholder="问点什么，例如：这个月钱花哪了？或输入 / 查看快捷功能"></textarea>
+                    <button type="submit" class="btn btn-primary" data-agent-send>发送</button>
+                </form>
+            </div>
+        </div>
+    </aside>
+    {% endif %}
+
+    <div id="decision-guide-slot"></div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/agent.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

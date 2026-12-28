@@ -1,0 +1,35 @@
+<section id="open-decisions" class="pending-decisions magnetic-card"
+         {% if not open_decisions %}hidden{% endif %}>
+    {% if open_decisions %}
+    <div class="pending-header">
+        <h2 class="section-title" style="margin: 0;">待办决定</h2>
+        <p class="text-muted" style="font-size: 13px; margin-top: 4px;">
+            计划去办不等于已办：确认平台已停止扣费后，再点「确认已办」。
+        </p>
+    </div>
+    <div class="pending-list">
+        {% for row in open_decisions %}
+        {% set d = row.decision %}
+        <div class="pending-item{% if highlight == d.decision_id %} pending-highlight{% endif %}">
+            <div class="pending-main">
+                <span class="pending-name">{{ row.service_name }}</span>
+                <span class="status-badge">
+                    {{ {"cancel": "退订", "downgrade": "降级", "keep": "保留", "investigate": "调查"}.get(d.action, d.action) }}
+                </span>
+                <span class="text-faint" style="font-size: 12px;">
+                    计划于 {{ d.decided_at }}{% if d.due_date %} · 跟进期限 {{ d.due_date }}{% endif %}
+                </span>
+            </div>
+            <div class="pending-actions">
+                <button class="btn btn-primary" onclick="executeDecision({{ d.decision_id }})">
+                    确认已办
+                </button>
+                <button class="btn" onclick="dropDecision({{ d.decision_id }})">
+                    放弃计划
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>

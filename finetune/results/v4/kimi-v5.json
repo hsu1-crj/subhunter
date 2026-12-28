@@ -1,0 +1,73 @@
+{
+  "model": "kimi-for-coding-highspeed",
+  "base_url": "https://api.kimi.com/coding/v1",
+  "prompt_version": "v5",
+  "dataset_sha256": "259bad5c25f703d0c979e47df24756eaf92fea2f0a5dac2f0d17c76db29d4548",
+  "cluster_samples": 58,
+  "metrics_requested": [
+    "exact",
+    "pairwise_f1",
+    "ari"
+  ],
+  "samples": 58,
+  "canonical_accuracy": 0.3793103448275862,
+  "category_accuracy": 0.8793103448275862,
+  "metrics": {
+    "exact": 0.3793103448275862,
+    "pairwise_f1": 0.41237113402061853,
+    "ari": 0.40086226082754145
+  },
+  "micro": {
+    "precision": 0.8793103448275862,
+    "recall": 0.8793103448275862,
+    "f1": 0.8793103448275863
+  },
+  "per_category": {
+    "ai": {
+      "precision": 0.5714285714285714,
+      "recall": 1.0,
+      "f1": 0.7272727272727273
+    },
+    "cloud": {
+      "precision": 0.9230769230769231,
+      "recall": 1.0,
+      "f1": 0.9600000000000001
+    },
+    "education": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "food": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "media": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "shopping": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "software": {
+      "precision": 1.0,
+      "recall": 0.5625,
+      "f1": 0.72
+    },
+    "transport": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "request_failures": 0,
+  "calls_with_usage": 58,
+  "prompt_tokens": 11930,
+  "completion_tokens": 9768,
+  "cost_micros": null,
+  "cost_yuan": null
+}

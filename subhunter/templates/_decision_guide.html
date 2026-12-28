@@ -1,0 +1,8 @@
+{# 确认已退订后自动弹出的平台指引（P1-6）；前端按 id 注入，内容来自知识库检索 #}
+<div id="decision-guide" class="decision-guide">
+    <div class="decision-guide-header">
+        <span>退订指引 · {{ service.name }}</span>
+        <button class="btn" onclick="document.getElementById('decision-guide').remove()">关闭</button>
+    </div>
+    <pre class="decision-guide-body">{{ guide }}</pre>
+</div>

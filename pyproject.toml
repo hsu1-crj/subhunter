@@ -1,0 +1,51 @@
+[project]
+name = "subhunter"
+version = "0.1.0"
+description = "本地优先的个人消费分析与消费建议 Agent（智能记账本，兼容订阅审计）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Rj_Hsu" }]
+dependencies = [
+    # 微信新版账单为密码 zip 内含 xlsx；openpyxl 纯 Python、唯一传递依赖 et-xmlfile。
+    # 依据 AGENTS.md §1.8 经决策批准，见 §2 决策表。
+    "openpyxl>=3.1",
+    "textual>=1.0",
+]
+
+[project.scripts]
+subhunter = "subhunter.cli:main"
+
+[project.optional-dependencies]
+web = ["flask>=3.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["subhunter"]
+
+# 知识库随安装包分发：仓库根 knowledge/ → wheel 内 subhunter/knowledge/。
+# 脱离源码目录安装后仍能检索平台指引（config._resolve_knowledge_dir 优先读随包副本）。
+[tool.hatch.build.targets.wheel.force-include]
+"knowledge" = "subhunter/knowledge"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["subhunter"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

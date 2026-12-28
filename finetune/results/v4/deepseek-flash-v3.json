@@ -1,0 +1,78 @@
+{
+  "model": "deepseek-flash",
+  "base_url": "https://api.deepseek.com/v1",
+  "prompt_version": "v3",
+  "dataset_sha256": "259bad5c25f703d0c979e47df24756eaf92fea2f0a5dac2f0d17c76db29d4548",
+  "cluster_samples": 58,
+  "metrics_requested": [
+    "exact",
+    "pairwise_f1",
+    "ari"
+  ],
+  "samples": 58,
+  "canonical_accuracy": 0.7931034482758621,
+  "category_accuracy": 0.7931034482758621,
+  "metrics": {
+    "exact": 0.7931034482758621,
+    "pairwise_f1": 0.8759124087591241,
+    "ari": 0.8706340547184664
+  },
+  "micro": {
+    "precision": 0.7931034482758621,
+    "recall": 0.7931034482758621,
+    "f1": 0.7931034482758621
+  },
+  "per_category": {
+    "ai": {
+      "precision": 0.6666666666666666,
+      "recall": 1.0,
+      "f1": 0.8
+    },
+    "cloud": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "education": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "food": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "media": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "shopping": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "software": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571428571428571
+    },
+    "transport": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "other": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "request_failures": 0,
+  "calls_with_usage": 58,
+  "prompt_tokens": 12934,
+  "completion_tokens": 4730,
+  "cost_micros": 63708,
+  "cost_yuan": "0.063708"
+}

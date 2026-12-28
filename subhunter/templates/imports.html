@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}导入记录 - subhunter{% endblock %}
+
+{% block content %}
+<div class="detail-header" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+    <div>
+        <a href="/" class="detail-back">← 返回总览</a>
+        <h1 class="detail-title">导入记录</h1>
+        <p class="text-muted detail-sub" style="margin-bottom: 0;">按来源与交易号自动去重，重复导入仅保留新增流水。</p>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="openImportModal()">导入账单</button>
+</div>
+
+<section class="magnetic-card detail-card" style="overflow-x: auto;">
+    <table class="detail-table">
+        <thead>
+            <tr>
+                <th>时间 / 文件</th>
+                <th>账单区间</th>
+                <th style="text-align: right;">新增</th>
+                <th style="text-align: right;">跳过</th>
+                <th style="text-align: right;">修正</th>
+                <th>结果</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% set status_labels = {'success': '已导入', 'duplicate': '完全重复', 'partial_overlap': '部分重叠，仅保留新增', 'failed': '失败'} %}
+        {% set status_classes = {'success': 'badge-ok', 'duplicate': '', 'partial_overlap': 'badge-info', 'failed': 'badge-danger'} %}
+        {% for row in records %}
+            <tr>
+                <td>
+                    <div style="font-weight: 550;">{{ row.display_name }}</div>
+                    <div class="text-faint tabular" style="font-size: 12px;">{{ row.imported_at }}</div>
+                </td>
+                <td class="tabular text-muted">{{ row.date_start or '—' }} ~ {{ row.date_end or '—' }}</td>
+                <td class="detail-amount">{{ row.inserted }}</td>
+                <td class="detail-amount text-muted">{{ row.skipped }}</td>
+                <td class="detail-amount text-muted">{{ row.corrected }}</td>
+                <td>
+                    <span class="status-badge {{ status_classes.get(row.status, '') }}">{{ status_labels.get(row.status, row.status) }}</span>
+                    {% if row.error %}<div class="text-muted" style="font-size: 12px; margin-top: 4px;">{{ row.error }}</div>{% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6" class="text-faint" style="text-align: center; padding: 28px;">尚无导入记录。</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}

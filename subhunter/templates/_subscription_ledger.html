@@ -1,0 +1,54 @@
+<section class="sidebar" id="subscription-ledger" aria-labelledby="ledger-title">
+    <div>
+        <div class="detail-card-header">
+            <h2 class="section-title" id="ledger-title">订阅台账</h2>
+            <span class="text-muted detail-count">共 {{ services|length }} 项</span>
+        </div>
+        <p class="text-muted" style="font-size: 14px; margin: 0 0 12px;">按最新审计和已确认决定展示套餐状态。普通消费与按量服务另列消费分析。</p>
+        <div class="ledger-statuses" aria-label="套餐状态统计">
+            {% for item in service_statuses %}
+            <span class="status-badge status-{{ item.status }}" data-status="{{ item.status }}" data-count="{{ item.count }}">{{ item.label }} {{ item.count }}</span>
+            {% endfor %}
+        </div>
+        <p class="service-meta">未退订套餐月均合计 <strong>¥{{ subscription_monthly_yuan }}</strong>，按周期折算；金额来自历史账单。</p>
+    </div>
+    {% if services %}
+    <div class="service-list">
+        {% for svc in services %}
+        <article class="service-item" data-ledger-service-id="{{ svc.service_id }}" data-status="{{ svc.status }}">
+            <div class="service-header">
+                <a class="service-name" href="/service/{{ svc.service_id }}">{{ svc.name }}</a>
+                <span class="service-amount">¥{{ svc.amount_yuan }}</span>
+            </div>
+            <div class="service-meta ledger-statuses">
+                <span class="status-badge {{ svc.status_class }}">{{ svc.status_label }}</span>
+                <span>{{ svc.period_label }}</span>
+                {% if svc.stale %}<span class="status-badge status-stale">{{ svc.stale_label }}</span>{% endif %}
+            </div>
+            <p class="service-meta">最近扣费：{{ svc.last_charged }}</p>
+            {% if svc.status == 'cancelled' %}
+            <p class="service-meta">已确认退订，不再计入预计续费。</p>
+            {% elif svc.stale %}
+            <p class="service-meta stale-note">{{ svc.stale_note }}</p>
+            {% elif svc.expected_next %}
+            <p class="service-meta">下次: {{ svc.expected_next }}</p>
+            {% endif %}
+            {% if svc.price_points %}
+            <div class="service-meta service-price-trend">
+                <span>价格趋势</span>
+                <svg viewBox="0 0 120 32" role="img" aria-label="历史价格：¥{{ svc.price_first_yuan }} 至 ¥{{ svc.price_last_yuan }}">
+                    <polyline points="{{ svc.price_points }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>¥{{ svc.price_last_yuan }}</span>
+            </div>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="magnetic-card" style="padding: 32px; text-align: center;">
+        <p class="text-muted">暂无固定订阅记录</p>
+        <p class="service-meta">导入包含固定套餐与周期扣费的账单后生成台账。</p>
+    </div>
+    {% endif %}
+</section>

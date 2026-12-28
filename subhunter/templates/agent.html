@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}消费顾问 - subhunter{% endblock %}
+
+{% block content %}
+<div class="detail-header" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+    <div>
+        <h1 class="detail-title">消费顾问</h1>
+        <p class="text-muted" style="margin: 0;">基于你的账单记录回答消费问题，提供预算与省钱建议；所有修改前都会先请你确认。</p>
+    </div>
+    <a href="/" class="btn btn-ghost">← 返回总览</a>
+</div>
+
+<div id="agent-workspace" class="agent-workspace"
+     data-csrf="{{ csrf }}" data-configured="{{ 'true' if configured else 'false' }}">
+    <aside class="agent-sidebar" aria-label="历史对话与常用分析">
+        <button type="button" class="btn btn-primary" data-agent-reset style="width: 100%;">+ 新建对话</button>
+        <div>
+            <div class="qs-section-title" style="padding-left: 0;">历史对话</div>
+            <div class="agent-conv-list" data-conv-list>
+                <div class="text-faint" style="font-size: 12px;">加载中…</div>
+            </div>
+        </div>
+        <div>
+            <div class="qs-section-title" style="padding-left: 0;">常用分析</div>
+            <div class="agent-skill-list">
+                {% set friendly_titles = {
+                    'monthly_review': '月度消费体检',
+                    'budget_coach': '预算规划建议',
+                    'anomaly_explain': '异常消费排查',
+                    'export_guide': '账单导出与退款帮助'
+                } %}
+                {% for pb in playbooks %}
+                <button type="button" class="agent-skill-btn"
+                        data-skill-prompt="/{{ pb.name }} 请按{{ friendly_titles.get(pb.name, pb.title) }}帮我分析">
+                    <span>{{ friendly_titles.get(pb.name, pb.title) }}</span>
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+    </aside>
+
+    <section class="agent-main" aria-label="对话工作区">
+        {% if not configured %}
+        <div class="roi-warn" style="margin: 0 0 14px;">
+            尚未配置模型。请先前往 <a href="/settings" style="text-decoration: underline; font-weight: 600;">设置</a> 保存端点、主模型与 API Key。
+        </div>
+        {% endif %}
+
+        <div class="copilot-context-bar" data-context-bar hidden></div>
+
+        <div id="agent-log" class="agent-log" data-agent-log aria-live="polite"></div>
+
+        <div class="agent-composer">
+            <div class="slash-menu" data-slash-menu hidden></div>
+            <form id="agent-form" class="agent-form" data-agent-form>
+                <label for="agent-input" class="sr-only">输入问题</label>
+                <textarea id="agent-input" data-agent-input maxlength="2000"
+                          placeholder="问点什么，例如：这个月钱花哪了？或输入 / 查看快捷功能"></textarea>
+                <button type="submit" class="btn btn-primary" id="agent-send" data-agent-send>发送</button>
+            </form>
+        </div>
+    </section>
+</div>
+{% endblock %}

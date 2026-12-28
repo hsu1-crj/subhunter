@@ -1,0 +1,77 @@
+{% for item in action_items %}
+<div class="risk-card magnetic-card" data-service-id="{{ item.service_id }}">
+    <div class="risk-card-header">
+        <div>
+            <div class="risk-card-title">{{ item.service_name }}</div>
+            <div class="text-muted" style="font-size: 13px; margin-top: 4px;">
+                {{ kind_labels.get(item.kind, item.kind) }}
+            </div>
+        </div>
+        <span class="risk-badge">{{ severity_labels.get(item.severity, item.severity) }}</span>
+    </div>
+
+    <div class="risk-card-detail">
+        {{ item.reason }}
+    </div>
+
+    <!-- 证据信息 -->
+    {% if item.evidence_txn_ids %}
+    <div class="text-faint" style="font-size: 12px; margin-bottom: 12px;">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style="vertical-align: middle;">
+            <path d="M4.5 3A2.5 2.5 0 0 1 7 .5h2A2.5 2.5 0 0 1 11.5 3v.076c.66.07 1.189.125 1.651.186.573.075 1.048.142 1.445.25.397.108.768.267 1.028.625.26.358.323.77.322 1.154-.001.384-.06.852-.118 1.405l-.03.265c-.123 1.037-.237 2.004-.399 2.73-.163.727-.391 1.282-.805 1.684-.414.402-.98.628-1.72.85-.738.221-1.694.413-2.897.63l-.202.036c-1.14.205-2.05.369-2.797.484C6.725 13.51 6.148 13.5 5.5 13.5c-.648 0-1.225-.01-1.779-.145-.747-.115-1.657-.28-2.797-.484l-.202-.036c-1.203-.217-2.159-.409-2.897-.63-.74-.222-1.306-.448-1.72-.85-.414-.402-.642-.957-.805-1.684-.162-.726-.276-1.693-.399-2.73l-.03-.265c-.058-.553-.117-1.021-.118-1.405-.001-.384.062-.796.322-1.154.26-.358.631-.517 1.028-.625.397-.108.872-.175 1.445-.25C3.31 3.201 3.84 3.147 4.5 3.076V3zM5 2.5A1.5 1.5 0 0 1 6.5 1h3A1.5 1.5 0 0 1 11 2.5V3H5V2.5z"/>
+        </svg>
+        证据: {{ item.evidence_txn_ids|join(', ') }}
+    </div>
+    {% endif %}
+
+    <!-- 行动按钮 -->
+    <div class="risk-card-actions">
+        {% if item.service_id is none %}
+        {# 孤儿事件（重复扣费发生在未成台账的商户）：无服务可决定，只能核实后按证据关闭 #}
+        <span class="text-faint" style="font-size: 12px; align-self: center;">
+            无台账服务：核实后运行 subhunter dismiss --key {{ item.evidence_key }} 关闭
+        </span>
+        {% elif item.action == "cancel" %}
+        <button class="btn" onclick="toggleGuide({{ item.event_id | tojson }}, 'cancel', this)">
+            查看退订指引
+        </button>
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'cancel', false)">
+            计划退订
+        </button>
+        <button class="btn btn-primary" onclick="submitDecision({{ item.service_id | tojson }}, 'cancel', true)">
+            确认已退订
+        </button>
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'keep', true)">
+            保留
+        </button>
+        {% elif item.action == "downgrade" %}
+        <button class="btn" onclick="toggleGuide({{ item.event_id | tojson }}, 'downgrade', this)">
+            查看降级方案
+        </button>
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'downgrade', false)">
+            计划降级
+        </button>
+        <button class="btn btn-primary" onclick="submitDecision({{ item.service_id | tojson }}, 'downgrade', true)">
+            确认已降级
+        </button>
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'keep', true)">
+            保持当前
+        </button>
+        {% elif item.action == "investigate" %}
+        <button class="btn btn-primary" onclick="submitDecision({{ item.service_id | tojson }}, 'investigate')">
+            标记调查
+        </button>
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'keep', true)">
+            忽略
+        </button>
+        {% else %}
+        <button class="btn" onclick="submitDecision({{ item.service_id | tojson }}, 'keep', true)">
+            知道了
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- 展开的退订/降级指引区域（同源 fetch 动态加载，不依赖 CDN） -->
+    <div class="risk-card-guide" id="guide-{{ item.event_id }}"></div>
+</div>
+{% endfor %}

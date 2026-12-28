@@ -1,0 +1,56 @@
+<section class="magnetic-card detail-card" id="audit-events" data-severity="{{ severity or '' }}" aria-labelledby="audit-events-title" style="min-width: 0;">
+    <div class="detail-card-header" style="flex-wrap: wrap;">
+        <h2 class="section-title" id="audit-events-title">全部审计事件</h2>
+        <span class="text-muted detail-count">{{ rows|length }} 条</span>
+    </div>
+    <p class="text-muted detail-sub">包含已被决定覆盖的事件，可核对说明、服务与交易证据；待处理事项见仪表盘风险卡片。</p>
+    <nav class="filter-row" aria-label="按严重度筛选审计事件" style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <a class="filter-chip {% if not severity %}active{% endif %}" href="/audit#audit-events" {% if not severity %}aria-current="true"{% endif %}>全部</a>
+        {% for level, label in [("high", "高危"), ("warn", "警告"), ("info", "提示")] %}
+        <a class="filter-chip {% if severity == level %}active{% endif %}"
+           href="/audit?severity={{ level }}#audit-events" {% if severity == level %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% if rows %}
+    <div role="region" aria-label="审计事件明细，可横向滚动" tabindex="0" style="max-width: 100%; overflow-x: auto;">
+        <table class="detail-table" style="min-width: 760px;">
+            <thead>
+                <tr>
+                    <th scope="col">严重度</th><th scope="col">类型</th><th scope="col">服务</th><th scope="col">说明</th><th scope="col">证据</th><th scope="col">产生时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                {% set e = row.event %}
+                <tr>
+                    <td><span class="status-badge">{{ row.severity_label }}</span></td>
+                    <td>{{ row.kind_label }}</td>
+                    <td>
+                        {% if e.service_id and row.service_name %}
+                        <a href="/service/{{ e.service_id }}">{{ row.service_name }}</a>
+                        {% else %}
+                        <span class="text-faint">无台账服务</span>
+                        {% endif %}
+                    </td>
+                    <td style="min-width: 200px; max-width: 360px; overflow-wrap: anywhere;">{{ e.detail }}</td>
+                    <td class="detail-id" style="max-width: 240px; overflow-wrap: anywhere;">
+                        {% for evidence_id in e.evidence_txn_ids %}
+                        {% if e.service_id and row.service_name %}
+                        <a href="/service/{{ e.service_id }}#txn-title" title="查看 {{ row.service_name }} 的交易明细">{{ evidence_id }}</a>
+                        {% else %}
+                        {{ evidence_id }}
+                        {% endif %}{% if not loop.last %}, {% endif %}
+                        {% else %}—{% endfor %}
+                    </td>
+                    <td class="detail-id">{{ e.created_at or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="trend-empty">
+        {% if severity %}该严重度下没有事件。{% else %}还没有审计事件，先运行一次审计。{% endif %}
+    </p>
+    {% endif %}
+</section>

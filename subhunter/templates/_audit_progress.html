@@ -1,0 +1,9 @@
+<section id="audit-panel" class="magnetic-card detail-card" {% if not audit_visible %}hidden{% endif %} aria-label="审计进度">
+    <button class="btn btn-primary" id="run-audit-btn" onclick="runAudit()">开始审计</button>
+    <p id="audit-status" role="status" aria-live="polite">等待开始</p>
+    <progress id="audit-progress" max="100" value="0" style="display:block;width:100%;height:20px;accent-color:var(--accent)" aria-label="审计完成进度"></progress>
+    <p id="audit-count" class="text-muted">0%</p>
+    <label><input type="checkbox" id="audit-show-item" checked> 显示当前处理项</label>
+    <p id="audit-item" class="text-faint" style="overflow-wrap:anywhere"></p>
+    <div id="audit-result"></div>
+</section>

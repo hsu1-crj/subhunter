@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}交易明细 - subhunter{% endblock %}
+
+{% block content %}
+<div class="detail-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <h1 class="detail-title" style="margin: 0;">交易明细</h1>
+    <button type="button" class="btn btn-ghost btn-sm"
+            data-copilot-prompt="请基于当前筛选条件帮我分析这些交易明细的消费特点与可优化项"
+            data-month="{{ filters.month }}" data-category="{{ filters.category }}" data-merchant="{{ filters.merchant }}">
+        请顾问分析当前明细 →
+    </button>
+</div>
+
+<section class="magnetic-card">
+    <form method="get" action="/transactions" class="filter-bar" aria-label="筛选交易流水">
+        <select name="month" id="txns-month-filter" aria-label="月份">
+            <option value="">全部月份</option>
+            {% for m in available_months %}
+            <option value="{{ m }}" {% if m == filters.month %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+        </select>
+        <select name="category" aria-label="消费分类">
+            <option value="">全部分类</option>
+            {% for code, label in spending_categories %}
+            <option value="{{ code }}" {% if code == filters.category %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <input type="text" name="merchant" value="{{ filters.merchant }}" placeholder="商户/商品关键词" style="width: 170px;" aria-label="商户关键词">
+        <select name="source" aria-label="账单来源">
+            <option value="">全部来源</option>
+            <option value="alipay" {% if filters.source == 'alipay' %}selected{% endif %}>支付宝</option>
+            <option value="wechat" {% if filters.source == 'wechat' %}selected{% endif %}>微信</option>
+        </select>
+        <input type="text" name="min_yuan" value="{{ filters.min_yuan }}" placeholder="最低金额(元)" style="width: 105px;" aria-label="最低金额">
+        <input type="text" name="max_yuan" value="{{ filters.max_yuan }}" placeholder="最高金额(元)" style="width: 105px;" aria-label="最高金额">
+        <select name="sort" aria-label="排序方式">
+            <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>日期由近到远</option>
+            <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>日期由远到近</option>
+            <option value="amount_desc" {% if filters.sort == 'amount_desc' %}selected{% endif %}>金额从高到低</option>
+            <option value="amount_asc" {% if filters.sort == 'amount_asc' %}selected{% endif %}>金额从低到高</option>
+        </select>
+        <label class="template-check">
+            <input type="checkbox" name="include_transfers" value="1" {% if filters.include_transfers %}checked{% endif %}>
+            包含内部转账
+        </label>
+        <button type="submit" class="btn btn-primary">筛选</button>
+        <a href="/transactions" class="btn">重置</a>
+    </form>
+
+    <div class="v5-metrics" id="transactions-summary-bar" style="margin-bottom: 14px;">
+        <div class="v5-metric">
+            <div class="v5-metric-label">匹配笔数</div>
+            <div class="v5-metric-value">{{ summary.count }} 笔</div>
+        </div>
+        <div class="v5-metric">
+            <div class="v5-metric-label">总支出</div>
+            <div class="v5-metric-value">¥{{ summary.expense_yuan }}</div>
+        </div>
+        <div class="v5-metric">
+            <div class="v5-metric-label">退款冲减</div>
+            <div class="v5-metric-value delta-down">-¥{{ summary.refund_yuan }}</div>
+        </div>
+        <div class="v5-metric">
+            <div class="v5-metric-label">净支出</div>
+            <div class="v5-metric-value">¥{{ summary.net_yuan }}</div>
+        </div>
+    </div>
+
+    <div id="transactions-table-wrap" style="overflow-x: auto;">
+        <table class="detail-table">
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>商户 / 商品</th>
+                    <th>分类</th>
+                    <th>来源</th>
+                    <th style="text-align: right;">金额</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for row in transactions %}
+            <tr>
+                <td class="tabular" style="white-space: nowrap;">{{ row.date }}</td>
+                <td>
+                    <div style="font-weight: 600;">{{ row.merchant }}</div>
+                    {% if row.product_raw and row.product_raw != row.merchant %}
+                    <div class="text-faint" style="font-size: 12px;">{{ row.product_raw }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if row.is_transfer %}
+                    <span class="status-badge">内部转账（不计入消费）</span>
+                    {% else %}
+                    <div style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span class="cat-dot" style="background: {{ category_color_vars.get(row.category, 'var(--cat-other)') }};"></span>
+                        <select class="inline-cat-select"
+                                data-match-key="{{ row.match_key }}"
+                                data-prev-category="{{ row.category }}"
+                                aria-label="修改 {{ row.merchant }} 的分类">
+                            {% for code, label in spending_categories %}
+                            <option value="{{ code }}" {% if code == row.category %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                </td>
+                <td><span class="status-badge">{{ row.source_label }}</span></td>
+                <td class="detail-amount {% if row.amount_cents < 0 %}delta-down{% endif %}">
+                    {% if row.amount_cents < 0 %}-¥{{ row.amount_yuan.lstrip('-') }}{% else %}¥{{ row.amount_yuan }}{% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-faint" style="text-align: center; padding: 24px;">当前筛选条件下暂无流水记录</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        {% if pagination.total_pages > 1 %}
+        {% set page_qs %}month={{ filters.month }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}&category={{ filters.category }}&merchant={{ filters.merchant|urlencode }}&source={{ filters.source }}&min_yuan={{ filters.min_yuan }}&max_yuan={{ filters.max_yuan }}&sort={{ filters.sort }}{% if filters.include_transfers %}&include_transfers=1{% endif %}{% endset %}
+        <div class="pagination-bar">
+            <span class="text-muted">第 {{ pagination.page }} / {{ pagination.total_pages }} 页（共 {{ pagination.total }} 笔）</span>
+            <div style="display: flex; gap: 8px;">
+                {% if pagination.page > 1 %}
+                <a class="btn btn-sm" href="?{{ page_qs }}&page={{ pagination.page - 1 }}">上一页</a>
+                {% endif %}
+                {% if pagination.page < pagination.total_pages %}
+                <a class="btn btn-sm" href="?{{ page_qs }}&page={{ pagination.page + 1 }}">下一页</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="magnetic-card" id="overrides-panel" aria-labelledby="overrides-title">
+    <h2 class="section-title" id="overrides-title">已记住的分类习惯（{{ overrides|length }} 条）</h2>
+    <p class="text-muted" style="margin: 0 0 12px; font-size: 13px;">后续导入账单会自动沿用这些分类</p>
+    {% if overrides %}
+    <div class="override-chips">
+        {% for o in overrides %}
+        <div class="override-chip">
+            <span class="cat-dot" style="background: {{ category_color_vars.get(o.category, 'var(--cat-other)') }};"></span>
+            <strong>{{ o.match_key }}</strong>
+            <span class="text-muted">→ {{ o.label }}</span>
+            <button type="button" class="btn-danger-ghost override-delete-btn" data-override-id="{{ o.override_id }}" title="删除规则">×</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="trend-empty">暂未保存个人分类纠错规则。在上方表格任意行的下拉框选择新分类即可创建。</p>
+    {% endif %}
+</section>
+{% endblock %}

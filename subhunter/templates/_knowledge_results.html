@@ -1,0 +1,23 @@
+<p class="text-faint" style="padding:12px">搜索范围：本机内置知识库，支持平台别名与退订问句；联网商户资料在「设置 → 商户知识与来源」。</p>
+{% if hits %}
+<div style="max-height: 400px; overflow-y: auto;">
+    {% for hit in hits %}
+    <div style="padding: 16px; margin-bottom: 12px; background-color: var(--surface); border-radius: 8px; border: 1px solid var(--border-subtle);">
+        <div style="font-weight: 600; margin-bottom: 8px; color: var(--fg);">
+            {{ hit.section }}
+        </div>
+        <details style="color:var(--fg-muted);font-size:14px;line-height:1.6">
+            <summary>{{ hit.body[:100] }}{% if hit.body|length > 100 %}… 展开完整步骤{% endif %}</summary>
+            <div style="white-space:pre-wrap">{{ hit.body }}</div>
+        </details>
+        <div style="margin-top: 8px; font-size: 12px; color: var(--fg-faint);">
+            {{ hit.citation }}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div style="padding: 24px; text-align: center; color: var(--fg-muted);">
+    未找到「{{ query }}」的本地退订指南，请核对平台名或前往服务商官方帮助中心。
+</div>
+{% endif %}

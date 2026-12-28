@@ -1,0 +1,23 @@
+# 账单与数据（AGENTS.md §12：真实账单永不入库）
+*.csv
+*.zip
+*.db
+*.sqlite
+*.xlsx
+*.jsonl
+.env
+
+# 本地个人报告与答辩材料
+*.docx
+*.pdf
+*答辩*.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage

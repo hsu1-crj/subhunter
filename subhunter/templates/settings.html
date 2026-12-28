@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="/" class="detail-back">← 返回总览</a>
+    <h1 class="detail-title">设置</h1>
+    <p class="text-muted detail-sub" style="margin-bottom: 0;">配置 AI 消费顾问与本机隐私偏好。账单与密钥均仅保存在你的电脑本地。</p>
+</div>
+
+<section class="magnetic-card detail-card" aria-labelledby="llm-title">
+    <h2 class="section-title" id="llm-title">AI 助手设置</h2>
+    <div class="settings-status-strip">
+        <div id="llm-active-status">{{ "已配置" if llm_configured else "未配置（离线记账、统计与预算提醒仍可正常使用）" }}{% if llm_base_url %} · {{ llm_base_url }}{% endif %}{% if llm_model %} · {{ llm_model }}{% endif %}</div>
+        <div id="llm-env-status" class="text-muted" style="font-size: 12.5px; margin-top: 4px;" hidden></div>
+        <div id="llm-test-status" role="status" class="text-muted" style="font-size: 12.5px; margin-top: 4px;"></div>
+    </div>
+
+    {% if settings_writable %}
+    <form id="llm-form" autocomplete="off">
+        <div class="settings-preset-block">
+            <span class="settings-label">选择服务商</span>
+            <div class="provider-presets" id="provider-presets" role="group" aria-label="常见 AI 服务商预设">
+                <button type="button" class="provider-pill" data-preset="deepseek">DeepSeek</button>
+                <button type="button" class="provider-pill" data-preset="qwen">通义千问</button>
+                <button type="button" class="provider-pill" data-preset="zhipu">智谱清言</button>
+                <button type="button" class="provider-pill" data-preset="kimi">Kimi</button>
+                <button type="button" class="provider-pill" data-preset="custom">自定义</button>
+            </div>
+            <p id="preset-summary" class="text-muted" style="font-size: 12.5px; margin: 8px 0 0;"></p>
+        </div>
+
+        <div class="settings-form-grid" style="margin-bottom: 10px;">
+            <label class="settings-field settings-field-wide" for="llm-api-key">
+                <span>API Key</span>
+                <input id="llm-api-key" type="password" value="" autocomplete="new-password" placeholder="粘贴服务商提供的 API Key（留空保留已存密钥）">
+            </label>
+        </div>
+        <p id="llm-selected-key" class="text-muted" style="font-size: 12.5px; margin: 0 0 14px;"></p>
+
+        <div class="settings-actions">
+            <button class="btn btn-primary" type="button" id="test-llm">保存并测试连接</button>
+            <button class="btn" type="submit">仅保存</button>
+        </div>
+
+        <details class="settings-advanced" id="llm-advanced">
+            <summary>自定义模型与多配置管理</summary>
+            <div class="settings-form-grid" style="margin-top: 12px;">
+                <label class="settings-field settings-field-wide" for="llm-profile">
+                    <span>已保存配置</span>
+                    <select id="llm-profile"></select>
+                </label>
+                <label class="settings-field" for="llm-profile-name">
+                    <span>配置名称</span>
+                    <input id="llm-profile-name" maxlength="80" placeholder="例如：DeepSeek 日常">
+                </label>
+                <label class="settings-field" for="llm-base-url">
+                    <span>接口地址（Base URL）</span>
+                    <input id="llm-base-url" type="url" placeholder="https://api.deepseek.com/v1">
+                </label>
+                <label class="settings-field" for="llm-model">
+                    <span>对话模型</span>
+                    <input id="llm-model" placeholder="deepseek-chat">
+                </label>
+                <label class="settings-field" for="llm-model-cheap">
+                    <span>快速归类模型（可选，留空跟随对话模型）</span>
+                    <input id="llm-model-cheap" placeholder="可选">
+                </label>
+            </div>
+            <p id="llm-selected-test" class="text-faint" style="font-size: 12.5px; margin: 0 0 12px;"></p>
+            <div class="settings-actions">
+                <button class="btn btn-ghost btn-sm" type="button" id="activate-profile">启用所选配置</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="clear-key">清除所选密钥</button>
+                <button class="btn btn-danger-ghost btn-sm" type="button" id="delete-profile">删除所选配置</button>
+            </div>
+        </details>
+    </form>
+    <p id="llm-settings-result" role="status" class="v5-form-msg" style="margin-top: 12px;"></p>
+    <details class="settings-footnote">
+        <summary>隐私与密钥说明</summary>
+        <p>API Key 仅保存在本机当前用户的私密配置目录中，页面只展示脱敏后的星号，不会上传到任何第三方中转服务。连接测试仅发送一条不含账单内容的连通性校验。</p>
+    </details>
+    {% else %}
+    <p class="roi-warn">当前服务未绑定本机地址，密钥管理已禁用。请使用默认 <code>subhunter serve</code> 在本机操作。</p>
+    {% endif %}
+</section>
+
+<section class="magnetic-card detail-card" aria-labelledby="online-title">
+    <h2 class="section-title" id="online-title">在线辅助与隐私</h2>
+    <label class="settings-toggle-row" for="online-lookup-toggle">
+        <span class="settings-toggle-text">
+            <span class="settings-toggle-title">允许联网查询公开商户信息</span>
+            <span class="settings-toggle-note">开启后，AI 消费顾问可联网查询公共品牌与消费常识（如常见会员权益、退款渠道说明），绝不发送你的账单明细或个人身份信息。关闭则完全离线运行。</span>
+        </span>
+        <span class="settings-switch">
+            <input type="checkbox" id="online-lookup-toggle" name="online_lookup" {% if online_lookup_enabled %}checked{% endif %}>
+            <span class="settings-switch-track" aria-hidden="true"></span>
+        </span>
+    </label>
+    <p id="online-lookup-message" class="v5-form-msg" role="status" aria-live="polite" style="margin-top: 10px;"></p>
+</section>
+
+<section class="magnetic-card detail-card" aria-labelledby="local-title">
+    <h2 class="section-title" id="local-title">本机数据</h2>
+    <dl class="settings-list">
+        <dt>本机数据文件</dt><dd class="settings-mono">{{ db_path }}</dd>
+    </dl>
+    <p class="text-muted" style="font-size: 12.5px; margin: 12px 0 0;">你的账单与分类记忆完全存储在本地单文件数据库中，可随时备份该文件，或使用 <code>subhunter export</code> 导出为 Excel 可读的 CSV。</p>
+</section>
+
+<script type="application/json" id="llm-metadata">{{ llm_metadata|tojson }}</script>
+<script>
+(() => {
+    const csrf = document.querySelector('meta[name="subhunter-csrf"]').content;
+
+    const PRESETS = {
+        deepseek: {name: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', model_cheap: ''},
+        qwen: {name: '通义千问', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', model_cheap: 'qwen-turbo'},
+        zhipu: {name: '智谱清言', base_url: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-plus', model_cheap: 'glm-4-flash'},
+        kimi: {name: 'Kimi', base_url: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', model_cheap: ''}
+    };
+    const PRESET_NAMES = new Set(Object.values(PRESETS).map(p => p.name));
+
+    const result = document.getElementById('llm-settings-result');
+    const form = document.getElementById('llm-form');
+    const select = document.getElementById('llm-profile');
+    const advanced = document.getElementById('llm-advanced');
+    const presetButtons = Array.from(document.querySelectorAll('.provider-pill'));
+    let metadata = JSON.parse(document.getElementById('llm-metadata').textContent);
+    let activePreset = 'deepseek';
+    const input = id => document.getElementById(id);
+    const testText = test => `${test.message}${test.checked_at ? ' · ' + test.checked_at : ''}`;
+
+    function detectPreset(baseUrl) {
+        const clean = (baseUrl || '').trim().replace(/\/+$/, '');
+        for (const [key, preset] of Object.entries(PRESETS)) {
+            if (preset.base_url.replace(/\/+$/, '') === clean) return key;
+        }
+        return clean ? 'custom' : 'deepseek';
+    }
+
+    function updatePresetUI(presetKey) {
+        activePreset = presetKey;
+        for (const btn of presetButtons) {
+            btn.classList.toggle('is-active', btn.dataset.preset === presetKey);
+        }
+        const summary = input('preset-summary');
+        if (!summary) return;
+        const model = input('llm-model').value.trim();
+        const url = input('llm-base-url').value.trim();
+        if (presetKey === 'custom') {
+            summary.textContent = url
+                ? `自定义接口：${url}${model ? ' · 模型 ' + model : ''}`
+                : '请在下方「自定义模型与多配置管理」中填写 OpenAI 兼容接口地址与模型名。';
+        } else {
+            const p = PRESETS[presetKey];
+            summary.textContent = `已选择 ${p.name}（默认模型 ${model || p.model}），只需粘贴 API Key 即可使用。`;
+        }
+    }
+
+    function applyPreset(presetKey) {
+        if (presetKey === 'custom') {
+            if (advanced) advanced.open = true;
+            updatePresetUI('custom');
+            return;
+        }
+        const p = PRESETS[presetKey];
+        const currentName = input('llm-profile-name').value.trim();
+        if (!currentName || PRESET_NAMES.has(currentName)) {
+            input('llm-profile-name').value = p.name;
+        }
+        input('llm-base-url').value = p.base_url;
+        input('llm-model').value = p.model;
+        input('llm-model-cheap').value = p.model_cheap;
+        updatePresetUI(presetKey);
+    }
+
+    function draw(selectedId = metadata.active_profile_id) {
+        const effective = metadata.effective;
+        const active = metadata.profiles.find(p => p.id === metadata.active_profile_id);
+        const statusParts = [effective.configured ? '已配置' : '未配置（离线记账、统计与预算提醒仍可正常使用）'];
+        if (active) statusParts.push(active.name);
+        if (effective.model) statusParts.push(`模型 ${effective.model}`);
+        if (effective.api_key_masked) statusParts.push(`密钥 ${effective.api_key_masked}`);
+        input('llm-active-status').textContent = statusParts.join(' · ');
+
+        const overrides = metadata.environment_overrides;
+        const envEl = input('llm-env-status');
+        if (overrides.length) {
+            const labels = {base_url: '接口地址', model: '对话模型', model_cheap: '归类模型', api_key: 'API Key'};
+            envEl.hidden = false;
+            envEl.textContent = `当前部分参数由系统环境变量指定（${overrides.map(k => labels[k]).join('、')}），将优先于下方本机设置生效。`;
+        } else {
+            envEl.hidden = true;
+            envEl.textContent = '';
+        }
+
+        const testEl = input('llm-test-status');
+        testEl.textContent = effective.test && effective.test.checked_at
+            ? `最近连通性检查：${testText(effective.test)}`
+            : '';
+
+        if (!form) return;
+        select.replaceChildren();
+        for (const profile of metadata.profiles) {
+            const option = new Option(`${profile.name} · ${profile.api_key_masked || '无密钥'}${profile.active ? ' · 当前使用' : ''}`, profile.id);
+            select.add(option);
+        }
+        select.add(new Option('＋ 新建配置', ''));
+        select.value = metadata.profiles.some(p => p.id === selectedId) ? selectedId : '';
+        fillSelection();
+    }
+
+    function fillSelection() {
+        const profile = metadata.profiles.find(p => p.id === select.value);
+        if (profile) {
+            input('llm-profile-name').value = profile.name;
+            input('llm-base-url').value = profile.base_url;
+            input('llm-model').value = profile.model;
+            input('llm-model-cheap').value = profile.model_cheap;
+            updatePresetUI(detectPreset(profile.base_url));
+        } else {
+            input('llm-profile-name').value = PRESETS.deepseek.name;
+            input('llm-base-url').value = PRESETS.deepseek.base_url;
+            input('llm-model').value = PRESETS.deepseek.model;
+            input('llm-model-cheap').value = PRESETS.deepseek.model_cheap;
+            updatePresetUI('deepseek');
+        }
+        input('llm-api-key').value = '';
+        input('llm-selected-key').textContent = profile && profile.has_key
+            ? `已保存密钥：${profile.api_key_masked}（留空将保持原密钥不变）`
+            : '尚未保存密钥';
+        input('llm-selected-test').textContent = profile
+            ? `当前配置测试状态：${testText(profile.test)}`
+            : '新建配置尚未测试';
+        for (const id of ['activate-profile', 'clear-key', 'delete-profile']) {
+            input(id).disabled = !profile;
+        }
+    }
+
+    async function settingsPost(url, data) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Subhunter-CSRF': csrf},
+            body: JSON.stringify(data)
+        });
+        const payload = await response.json();
+        if (payload.metadata) {
+            metadata = payload.metadata;
+            draw();
+        }
+        if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+        return payload;
+    }
+
+    function fields() {
+        const baseUrl = input('llm-base-url').value.trim();
+        const model = input('llm-model').value.trim();
+        let profileName = input('llm-profile-name').value.trim();
+        if (!profileName) {
+            profileName = PRESETS[activePreset] ? PRESETS[activePreset].name : (model || '自定义模型');
+            input('llm-profile-name').value = profileName;
+        }
+        return {
+            action: 'save',
+            profile_id: select.value,
+            profile_name: profileName,
+            base_url: baseUrl,
+            model: model,
+            model_cheap: input('llm-model-cheap').value.trim(),
+            api_key: input('llm-api-key').value
+        };
+    }
+
+    async function perform(message, operation) {
+        result.textContent = message;
+        for (const control of form.elements) control.disabled = true;
+        try {
+            await operation();
+        } catch (error) {
+            result.textContent = error.message;
+        } finally {
+            for (const control of form.elements) control.disabled = false;
+            const selected = metadata.profiles.some(p => p.id === select.value);
+            for (const id of ['activate-profile', 'clear-key', 'delete-profile']) {
+                input(id).disabled = !selected;
+            }
+        }
+    }
+
+    draw();
+
+    if (form) {
+        for (const btn of presetButtons) {
+            btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        }
+        for (const id of ['llm-base-url', 'llm-model']) {
+            input(id).addEventListener('input', () => updatePresetUI(detectPreset(input('llm-base-url').value)));
+        }
+        select.addEventListener('change', () => {
+            fillSelection();
+            result.textContent = select.value === metadata.active_profile_id
+                ? '已选择当前使用中的配置。'
+                : '已载入配置；点击「启用所选配置」或「保存并测试连接」后生效。';
+        });
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const data = fields();
+            perform('保存中…', async () => {
+                await settingsPost('/api/settings/llm', data);
+                result.textContent = '配置已保存并启用。';
+            });
+        });
+        input('test-llm').addEventListener('click', () => {
+            const data = fields();
+            if (!data.base_url || !data.model) {
+                if (advanced) advanced.open = true;
+                result.textContent = '请先选择服务商或在高级选项中填写接口地址和模型名。';
+                return;
+            }
+            perform('保存并测试连接中…', async () => {
+                await settingsPost('/api/settings/llm', data);
+                const tested = await settingsPost('/api/settings/llm/test', {});
+                result.textContent = tested.message || '连接成功';
+            });
+        });
+        input('activate-profile').addEventListener('click', () => {
+            const profileId = select.value;
+            perform('切换中…', async () => {
+                await settingsPost('/api/settings/llm', {action: 'activate', profile_id: profileId});
+                result.textContent = '已切换为所选配置。';
+            });
+        });
+        input('clear-key').addEventListener('click', () => {
+            const profileId = select.value;
+            perform('清除中…', async () => {
+                await settingsPost('/api/settings/llm', {action: 'clear', profile_id: profileId});
+                result.textContent = '已清除所选配置的密钥。';
+            });
+        });
+        input('delete-profile').addEventListener('click', () => {
+            const profileId = select.value;
+            perform('删除中…', async () => {
+                await settingsPost('/api/settings/llm', {action: 'delete', profile_id: profileId});
+                result.textContent = '已删除所选配置。';
+            });
+        });
+    }
+
+    const onlineToggle = document.getElementById('online-lookup-toggle');
+    const onlineMsg = document.getElementById('online-lookup-message');
+    if (onlineToggle) {
+        onlineToggle.addEventListener('change', async () => {
+            const enabled = onlineToggle.checked;
+            onlineToggle.disabled = true;
+            onlineMsg.textContent = '保存中…';
+            try {
+                const response = await fetch('/api/settings/knowledge-tools', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Subhunter-CSRF': csrf},
+                    body: JSON.stringify({online_lookup: enabled})
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.error || '保存失败');
+                onlineMsg.textContent = enabled
+                    ? '已开启联网查询公开商户信息（仅查询公共品牌，不发送账单）。'
+                    : '已关闭联网查询，AI 助手将仅使用本地账单与内置知识库。';
+            } catch (error) {
+                onlineToggle.checked = !enabled;
+                onlineMsg.textContent = error.message;
+            } finally {
+                onlineToggle.disabled = false;
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}
